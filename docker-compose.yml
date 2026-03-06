@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  chordly:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5010:8000"
+    volumes:
+      - /tmp/chord_audio:/tmp/chord_audio
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G

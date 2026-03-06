@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chordly — Play Along with Any Song</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #18181f;
+    --surface3: #222230;
+    --border: #2a2a3a;
+    --text: #e8e8f0;
+    --text-dim: #7070a0;
+    --text-muted: #404060;
+    --accent: #7c6af0;
+    --accent2: #c084fc;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --chord-size: 56px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid effect */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,240,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,240,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 26px;
+    font-style: italic;
+    background: linear-gradient(135deg, #7c6af0, #c084fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+
+  .logo span {
+    font-style: normal;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    background: none;
+    -webkit-text-fill-color: var(--text-dim);
+    margin-left: 8px;
+    letter-spacing: 2px;
+  }
+
+  .midi-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+  }
+  .midi-badge:hover { border-color: var(--accent); color: var(--accent); }
+  .midi-badge.active { border-color: var(--green); color: var(--green); background: rgba(74,222,128,0.08); }
+  .midi-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .midi-dot.pulse { animation: pulse 1.5s infinite; }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px 24px 24px;
+  }
+
+  /* ── URL INPUT ── */
+  .input-section {
+    text-align: center;
+    margin-bottom: 48px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1.1;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #e8e8f0 30%, #7c6af0);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero-sub {
+    color: var(--text-dim);
+    font-size: 16px;
+    margin-bottom: 32px;
+    font-weight: 300;
+  }
+
+  .url-form {
+    display: flex;
+    gap: 12px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .url-input {
+    flex: 1;
+    padding: 14px 20px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: 'Space Mono', monospace;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .url-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,106,240,0.12);
+  }
+
+  .url-input::placeholder { color: var(--text-muted); }
+
+  .analyze-btn {
+    padding: 14px 28px;
+    background: linear-gradient(135deg, #7c6af0, #c084fc);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+    white-space: nowrap;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .analyze-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .analyze-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124,106,240,0.4); }
+  .analyze-btn:active:not(:disabled) { transform: translateY(0); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── STATUS ── */
+  .status-bar {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 24px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .status-bar.visible { display: flex; }
+
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .status-steps {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .step {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    background: var(--surface3);
+    color: var(--text-muted);
+    transition: all 0.3s;
+  }
+  .step.active { background: rgba(124,106,240,0.2); color: var(--accent); }
+  .step.done { background: rgba(74,222,128,0.15); color: var(--green); }
+
+  /* ── PLAYER AREA ── */
+  #player-area {
+    display: none;
+    gap: 24px;
+    animation: fadeUp 0.5s ease both;
+  }
+  #player-area.visible {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+
+  /* LEFT: Video + Timeline */
+  .left-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow: hidden; }
+
+  .video-container {
+    position: relative;
+    background: #000;
+    border-radius: 16px;
+    overflow: hidden;
+    width: 100%;
+    padding-top: 56.25%; /* 16:9 ratio via padding trick — reliable across all browsers */
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  /* chord overlay sits inside the padding-top container */
+  .chord-overlay {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  /* chord-overlay is defined inside .video-container block above */
+
+  .current-chord-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(10px);
+    border-radius: 40px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  .chord-dot-large {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .chord-name-overlay {
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px;
+    color: white;
+  }
+
+  /* Song info bar */
+  .song-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .song-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--surface3);
+    flex-shrink: 0;
+  }
+
+  .song-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .song-artist {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .song-stats {
+    margin-left: auto;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .song-stats .stat {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-muted);
+  }
+
+  .song-stats .stat span {
+    color: var(--accent2);
+    font-weight: 700;
+  }
+
+  /* CHORD TIMELINE */
+  .timeline-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .timeline-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .timeline-title {
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .timeline-controls {
+    display: flex;
+    gap: 8px;
+  }
+
+  .ctrl-btn {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface2);
+    color: var(--text-dim);
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .ctrl-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .ctrl-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(124,106,240,0.1); }
+
+  /* Scrollable chord track */
+  .chord-track-wrapper {
+    padding: 20px 18px;
+    overflow-x: auto;
+    overflow-y: visible;
+    max-width: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  #chord-track {
+    display: flex;
+    gap: 4px;
+    min-height: 80px;
+    align-items: stretch;
+    width: max-content; /* scrolls inside wrapper — wrapper is clamped */
+  }
+
+  .chord-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface2);
+    min-width: 60px;
+    position: relative;
+  }
+
+  .chord-block:hover { transform: translateY(-2px); filter: brightness(1.2); }
+
+  .chord-block.current {
+    border-color: white;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    z-index: 2;
+  }
+
+  .chord-block.past { opacity: 0.4; }
+
+  .chord-block-name {
+    font-family: 'DM Serif Display', serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: white;
+    line-height: 1;
+  }
+
+  .chord-block-time {
+    font-size: 9px;
+    font-family: 'Space Mono', monospace;
+    color: rgba(255,255,255,0.5);
+    margin-top: 4px;
+  }
+
+  .chord-block-bar-num {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    font-size: 8px;
+    font-family: 'Space Mono', monospace;
+    color: rgba(255,255,255,0.25);
+    line-height: 1;
+  }
+
+  .chord-block-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 0 0 8px 8px;
+    transition: width 0.1s linear;
+  }
+
+  /* Progress bar */
+  .progress-container {
+    padding: 0 18px 14px;
+  }
+
+  #progress-bar-bg {
+    height: 4px;
+    background: var(--surface3);
+    border-radius: 2px;
+    cursor: pointer;
+    position: relative;
+    overflow: visible;
+  }
+
+  #progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.1s linear;
+    position: relative;
+  }
+
+  #progress-bar-fill::after {
+    content: '';
+    position: absolute;
+    right: -4px;
+    top: -4px;
+    width: 12px;
+    height: 12px;
+    background: white;
+    border-radius: 50%;
+    box-shadow: 0 0 8px rgba(124,106,240,0.6);
+  }
+
+  /* ── RIGHT PANEL ── */
+  .right-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; width: 340px; flex-shrink: 0; }
+
+  /* Current chord display */
+  .chord-display {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .chord-display::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(124,106,240,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .current-label {
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  #big-chord-name {
+    font-family: 'DM Serif Display', serif;
+    font-size: 72px;
+    line-height: 1;
+    color: var(--accent);
+    transition: all 0.2s;
+    min-height: 72px;
+    position: relative;
+    z-index: 1;
+  }
+
+  #chord-type-label {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    font-weight: 300;
+    min-height: 18px;
+  }
+
+  #next-chord-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 14px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  #next-chord-label .next-name {
+    color: var(--text-dim);
+    font-weight: 700;
+  }
+
+  /* ── PIANO KEYBOARD ── */
+  .piano-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .piano-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .piano-title {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .piano-range {
+    display: flex;
+    gap: 4px;
+  }
+
+  .piano-range button {
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .piano-range button:hover, .piano-range button.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  #piano-keyboard {
+    padding: 16px 20px 18px;
+    overflow-x: auto;
+    overflow-y: visible;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .keyboard-container {
+    position: relative;
+    height: 90px;
+    margin: 0 auto;
+  }
+
+  .white-key {
+    position: absolute;
+    bottom: 0;
+    width: 26px;
+    height: 90px;
+    background: #f0f0f5;
+    border: 1px solid #ccc;
+    border-radius: 0 0 5px 5px;
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+
+  .white-key.active {
+    background: var(--accent) !important;
+    border-color: var(--accent2);
+    box-shadow: 0 0 12px rgba(124,106,240,0.5);
+  }
+
+  .white-key.chord-note {
+    background: linear-gradient(180deg, rgba(192,132,252,0.7) 0%, #c4a8ff 100%) !important;
+    border-color: #9b7cff !important;
+  }
+
+  .black-key {
+    position: absolute;
+    bottom: 34px;
+    width: 17px;
+    height: 56px;
+    background: #1a1a2e;
+    border: 1px solid #000;
+    border-radius: 0 0 4px 4px;
+    z-index: 2;
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+
+  .black-key.active {
+    background: var(--accent) !important;
+    box-shadow: 0 0 10px rgba(124,106,240,0.5);
+  }
+
+  .black-key.chord-note {
+    background: linear-gradient(180deg, rgba(155,130,255,0.97) 0%, var(--accent) 100%) !important;
+  }
+
+  /* ── MIDI PANEL ── */
+  .midi-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .midi-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .midi-header-title {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .midi-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    margin-left: auto;
+    transition: background 0.3s;
+  }
+  .midi-status-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+  .midi-content {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .midi-device-select {
+    width: 100%;
+    padding: 8px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .midi-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .midi-option {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .midi-option label {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+
+  .midi-option input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .midi-option select, .midi-option input[type=number] {
+    width: 100%;
+    padding: 5px 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .midi-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .toggle-switch {
+    width: 36px;
+    height: 20px;
+    background: var(--surface3);
+    border-radius: 10px;
+    position: relative;
+    transition: background 0.2s;
+    cursor: pointer;
+  }
+
+  .toggle-switch.on { background: var(--accent); }
+
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    background: white;
+    border-radius: 50%;
+    transition: left 0.2s;
+  }
+
+  .toggle-switch.on::after { left: 19px; }
+
+  .midi-log {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-muted);
+    max-height: 60px;
+    overflow-y: auto;
+    line-height: 1.6;
+  }
+
+  .audio-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  /* MIDI tabs */
+  .midi-tabs {
+    display: flex;
+    gap: 4px;
+    margin: 0 auto;
+  }
+
+  .midi-tab {
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+  }
+  .midi-tab:hover { color: var(--text-dim); border-color: var(--accent); }
+  .midi-tab.active { background: rgba(124,106,240,0.15); border-color: var(--accent); color: var(--accent); }
+
+  .midi-section-label {
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  /* Match display */
+  .match-display {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .match-chord-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .match-label {
+    font-size: 9px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    width: 44px;
+    flex-shrink: 0;
+  }
+
+  .match-chord-name {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px;
+    color: var(--accent2);
+    min-width: 36px;
+  }
+
+  .match-notes-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  .note-pill {
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    background: rgba(124,106,240,0.15);
+    color: var(--accent);
+    border: 1px solid rgba(124,106,240,0.3);
+    transition: all 0.2s;
+  }
+  .note-pill.hit {
+    background: rgba(74,222,128,0.2);
+    color: var(--green);
+    border-color: rgba(74,222,128,0.4);
+  }
+
+  .match-played-notes {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    min-height: 18px;
+  }
+
+  .match-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .match-bar-bg {
+    flex: 1;
+    height: 6px;
+    background: var(--surface3);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .match-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 3px;
+    background: var(--red);
+    transition: width 0.3s ease, background 0.3s ease;
+  }
+  .match-bar-fill.partial { background: var(--yellow); }
+  .match-bar-fill.good    { background: #86efac; }
+  .match-bar-fill.perfect { background: var(--green); }
+
+  .match-pct {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-dim);
+    min-width: 30px;
+    text-align: right;
+  }
+
+  .match-verdict {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    text-align: center;
+    min-height: 16px;
+    letter-spacing: 1px;
+    font-weight: 700;
+    transition: color 0.2s;
+  }
+
+  /* Piano played-note states */
+  .white-key.played    { background: rgba(74,222,128,0.35) !important; border-color: var(--green) !important; }
+  .white-key.played.chord-note { background: var(--green) !important; border-color: #16a34a !important; box-shadow: 0 0 10px rgba(74,222,128,0.5); }
+  .white-key.wrong     { background: rgba(248,113,113,0.35) !important; border-color: var(--red) !important; }
+
+  .black-key.played    { background: rgba(74,222,128,0.5) !important; }
+  .black-key.played.chord-note { background: var(--green) !important; box-shadow: 0 0 8px rgba(74,222,128,0.6); }
+  .black-key.wrong     { background: rgba(248,113,113,0.6) !important; }
+
+  /* ── CHORD CHART ── */
+  .chord-chart-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-top: 0;
+  }
+
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .chart-title {
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  #chord-frequency-chart {
+    padding: 16px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .freq-chord {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--surface2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 13px;
+    font-family: 'DM Serif Display', serif;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .freq-chord:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .freq-chord .freq-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .freq-chord .freq-count { font-size: 10px; font-family: 'Space Mono', monospace; color: var(--text-muted); }
+
+  /* ── ERROR ── */
+  .error-msg {
+    display: none;
+    padding: 14px 18px;
+    background: rgba(248,113,113,0.1);
+    border: 1px solid rgba(248,113,113,0.3);
+    border-radius: 10px;
+    color: var(--red);
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+  .error-msg.visible { display: block; }
+
+  /* ── FOOTER / EXAMPLES ── */
+  .examples {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+
+  .example-pill {
+    padding: 6px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 11px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'Space Mono', monospace;
+  }
+  .example-pill:hover { border-color: var(--accent); color: var(--accent); background: rgba(124,106,240,0.06); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    #player-area.visible {
+      grid-template-columns: 1fr;
+    }
+    .right-panel { order: -1; width: 100%; }
+    #big-chord-name { font-size: 48px; }
+  }
+
+  /* ── ANIMATIONS ── */
+  .chord-change {
+    animation: chordPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes chordPop {
+    0% { transform: scale(0.85); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">chordly<span>BETA</span></div>
+  <button class="midi-badge" id="midi-btn" onclick="toggleMidiPanel()">
+    <div class="midi-dot" id="midi-header-dot"></div>
+    MIDI
+  </button>
+</header>
+
+<main>
+  <!-- INPUT SECTION -->
+  <section class="input-section" id="input-section">
+    <h1 class="hero-title">Play along with<br><em>any</em> song.</h1>
+    <p class="hero-sub">Paste a YouTube link — we'll detect the chords in real time.</p>
+
+    <div class="url-form">
+      <input
+        type="text"
+        class="url-input"
+        id="url-input"
+        placeholder="https://youtube.com/watch?v=..."
+        spellcheck="false"
+      />
+      <button class="analyze-btn" id="analyze-btn" onclick="startAnalysis()">
+        Analyze
+      </button>
+    </div>
+
+    <div class="examples">
+      <div class="example-pill" onclick="fillExample('https://www.youtube.com/watch?v=fJ9rUzIMcZQ')">▶ Bohemian Rhapsody</div>
+      <div class="example-pill" onclick="fillExample('https://www.youtube.com/watch?v=hTWKbfoikeg')">▶ Smells Like Teen Spirit</div>
+      <div class="example-pill" onclick="fillExample('https://www.youtube.com/watch?v=CevxZvSJLk8')">▶ Wonderwall</div>
+      <div class="example-pill" onclick="fillExample('https://www.youtube.com/watch?v=7PCkvCPvDXk')">▶ Hotel California</div>
+    </div>
+  </section>
+
+  <!-- ERROR -->
+  <div class="error-msg" id="error-msg"></div>
+
+  <!-- STATUS -->
+  <div class="status-bar" id="status-bar">
+    <div class="spinner"></div>
+    <span id="status-text">Analyzing...</span>
+    <div class="status-steps">
+      <div class="step" id="step-info">INFO</div>
+      <div class="step" id="step-download">DOWNLOAD</div>
+      <div class="step" id="step-analyze">ANALYZE</div>
+    </div>
+  </div>
+
+  <!-- PLAYER AREA -->
+  <div id="player-area">
+    <!-- LEFT PANEL -->
+    <div class="left-panel">
+      <!-- Song info -->
+      <div class="song-info" id="song-info" style="display:none">
+        <img class="song-thumb" id="song-thumb" src="" alt="">
+        <div>
+          <div class="song-title" id="song-title"></div>
+          <div class="song-artist" id="song-artist"></div>
+        </div>
+        <div class="song-stats">
+          <div class="stat">CHORDS: <span id="stat-chords">-</span></div>
+          <div class="stat">BPM: <span id="stat-bpm">-</span></div>
+          <div class="stat">DURATION: <span id="stat-duration">-</span></div>
+        </div>
+      </div>
+
+      <!-- Video -->
+      <div class="video-container" id="video-container">
+        <!-- YT iframe inserted here by loadVideo() -->
+        <div class="chord-overlay" id="chord-overlay" style="display:none">
+          <div class="current-chord-pill">
+            <div class="chord-dot-large" id="overlay-dot"></div>
+            <span class="chord-name-overlay" id="overlay-chord-name">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Timeline -->
+      <div class="timeline-section">
+        <div class="timeline-header">
+          <span class="timeline-title">Chord Timeline</span>
+          <div class="timeline-controls">
+            <button class="ctrl-btn active" id="btn-scroll-auto" onclick="toggleAutoScroll()">AUTO-SCROLL</button>
+            <button class="ctrl-btn" onclick="toggleOverlay()">OVERLAY</button>
+          </div>
+        </div>
+        <div class="chord-track-wrapper" id="chord-track-wrapper">
+          <div id="chord-track"></div>
+        </div>
+        <div class="progress-container">
+          <div id="progress-bar-bg" onclick="seekFromProgress(event)">
+            <div id="progress-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Piano (full-width below timeline) -->
+      <div class="piano-section">
+        <div class="piano-header">
+          <span class="piano-title">Keyboard</span>
+          <div class="piano-range">
+            <button id="oct-down" onclick="shiftOctave(-1)">−</button>
+            <button style="cursor:default;color:var(--text-dim);" id="octave-label">Oct 4</button>
+            <button id="oct-up" onclick="shiftOctave(1)">+</button>
+          </div>
+        </div>
+        <div id="piano-keyboard"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-panel">
+      <!-- Big Chord Display -->
+      <div class="chord-display">
+        <div class="current-label">NOW PLAYING</div>
+        <div id="big-chord-name">—</div>
+        <div id="chord-type-label"></div>
+        <div id="next-chord-label">next: <span class="next-name">—</span></div>
+      </div>
+
+      <!-- Chord Frequency -->
+      <div class="chord-chart-section">
+        <div class="chart-header">
+          <span class="chart-title">Chord Frequency</span>
+        </div>
+        <div id="chord-frequency-chart"></div>
+      </div>
+
+      <!-- MIDI Panel -->
+      <div class="midi-panel" id="midi-panel">
+        <div class="midi-header">
+          <span class="midi-header-title">⬡ MIDI</span>
+          <div class="midi-tabs">
+            <button class="midi-tab active" id="tab-input" onclick="switchMidiTab('input')">INPUT</button>
+            <button class="midi-tab" id="tab-output" onclick="switchMidiTab('output')">OUTPUT</button>
+          </div>
+          <div class="midi-status-dot" id="midi-status-dot"></div>
+        </div>
+
+        <!-- INPUT TAB -->
+        <div class="midi-content" id="midi-tab-input">
+          <div class="midi-section-label">Input Device</div>
+          <select class="midi-device-select" id="midi-input-select" onchange="selectMidiInput(this.value)">
+            <option value="">— No MIDI inputs found —</option>
+          </select>
+
+          <div class="midi-toggle" onclick="toggleMidiInput()">
+            <span>Listen for played notes</span>
+            <div class="toggle-switch" id="midi-input-toggle-switch"></div>
+          </div>
+
+          <div class="midi-toggle" onclick="toggleAudioPlayback()">
+            <span>🔊 Audio playback</span>
+            <div class="toggle-switch on" id="audio-playback-switch"></div>
+          </div>
+
+          <div class="audio-options" id="audio-options">
+            <div class="midi-option">
+              <label>WAVEFORM</label>
+              <select id="audio-waveform">
+                <option value="piano">Piano</option>
+                <option value="sine">Sine</option>
+                <option value="triangle">Triangle</option>
+                <option value="sawtooth">Sawtooth</option>
+                <option value="square">Square</option>
+              </select>
+            </div>
+            <div class="midi-option">
+              <label>VOLUME</label>
+              <input type="range" id="audio-volume" min="0" max="100" value="70">
+            </div>
+          </div>
+
+          <!-- Match display -->
+          <div class="match-display" id="match-display">
+            <div class="match-chord-row">
+              <div class="match-label">TARGET</div>
+              <div class="match-chord-name" id="match-target">—</div>
+              <div class="match-notes-pills" id="match-target-notes"></div>
+            </div>
+            <div class="match-chord-row">
+              <div class="match-label">PLAYED</div>
+              <div class="match-played-notes" id="match-played-notes">—</div>
+            </div>
+            <div class="match-bar-row">
+              <div class="match-bar-bg">
+                <div class="match-bar-fill" id="match-bar-fill"></div>
+              </div>
+              <div class="match-pct" id="match-pct">—</div>
+            </div>
+            <div class="match-verdict" id="match-verdict"></div>
+          </div>
+
+          <div class="midi-log" id="midi-input-log">Connect a MIDI keyboard and enable listening.</div>
+        </div>
+
+        <!-- OUTPUT TAB -->
+        <div class="midi-content" id="midi-tab-output" style="display:none">
+          <div class="midi-section-label">Output Device</div>
+          <select class="midi-device-select" id="midi-device-select" onchange="selectMidiDevice(this.value)">
+            <option value="">— No MIDI outputs found —</option>
+          </select>
+
+          <div class="midi-toggle" onclick="toggleMidi()">
+            <span>Send MIDI on chord change</span>
+            <div class="toggle-switch" id="midi-toggle-switch"></div>
+          </div>
+
+          <div class="midi-options">
+            <div class="midi-option">
+              <label>VELOCITY</label>
+              <input type="range" id="midi-velocity" min="40" max="127" value="90">
+            </div>
+            <div class="midi-option">
+              <label>CHANNEL</label>
+              <select id="midi-channel">
+                <option value="0">Ch 1</option>
+                <option value="1">Ch 2</option>
+                <option value="2">Ch 3</option>
+                <option value="3">Ch 4</option>
+              </select>
+            </div>
+            <div class="midi-option">
+              <label>OCTAVE OFFSET</label>
+              <input type="range" id="midi-octave" min="-2" max="2" value="0" step="1">
+            </div>
+            <div class="midi-option">
+              <label>MODE</label>
+              <select id="midi-mode">
+                <option value="chord">Full Chord</option>
+                <option value="root">Root Only</option>
+                <option value="bass">Bass + 5th</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="midi-log" id="midi-log">MIDI ready. Select a device to begin.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<!-- YouTube IFrame API -->
+<script src="https://www.youtube.com/iframe_api"></script>
+
+<script>
+// ═══════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════
+let player = null;
+let playerReady = false;
+let chordData = [];
+let songDuration = 0;
+let currentChordIdx = -1;
+let syncInterval = null;
+let autoScroll = true;
+let overlayVisible = false;
+let midiEnabled = false;
+let midiOutput = null;
+let midiAccess = null;
+let currentOctave = 4;
+let jobId = null;
+let pollInterval = null;
+let currentVideoId = null;
+
+// ═══════════════════════════════════════
+//  PIANO KEYBOARD
+// ═══════════════════════════════════════
+const NOTE_LAYOUT = [
+  { note: 0, type: 'white', label: 'C' },
+  { note: 1, type: 'black' },
+  { note: 2, type: 'white', label: 'D' },
+  { note: 3, type: 'black' },
+  { note: 4, type: 'white', label: 'E' },
+  { note: 5, type: 'white', label: 'F' },
+  { note: 6, type: 'black' },
+  { note: 7, type: 'white', label: 'G' },
+  { note: 8, type: 'black' },
+  { note: 9, type: 'white', label: 'A' },
+  { note: 10, type: 'black' },
+  { note: 11, type: 'white', label: 'B' },
+];
+
+function buildPiano(octaves = 2) {
+  const container = document.getElementById('piano-keyboard');
+  container.innerHTML = '';
+
+  const keyboard = document.createElement('div');
+  keyboard.className = 'keyboard-container';
+
+  const WHITE_WIDTH = 26;
+  const WHITE_GAP = 2;
+  // Black key offsets relative to each octave start (px)
+  const BLACK_OFFSET_MAP = { 1: 18, 3: 46, 6: 102, 8: 130, 10: 158 };
+
+  let totalWhite = 0;
+  const keys = [];
+
+  for (let oct = 0; oct < octaves; oct++) {
+    for (const k of NOTE_LAYOUT) {
+      const midi = (currentOctave + oct) * 12 + k.note;
+      const el = document.createElement('div');
+
+      if (k.type === 'white') {
+        el.className = 'white-key';
+        el.style.left = `${totalWhite * (WHITE_WIDTH + WHITE_GAP)}px`;
+        el.dataset.midi = midi;
+        keys.push({ el, midi });
+        totalWhite++;
+      } else {
+        const octOffset = oct * (7 * (WHITE_WIDTH + WHITE_GAP));
+        const relOffset = BLACK_OFFSET_MAP[k.note];
+        el.className = 'black-key';
+        el.style.left = `${octOffset + relOffset}px`;
+        el.dataset.midi = midi;
+        keys.push({ el, midi });
+      }
+
+      el.addEventListener('mousedown', () => playNote(midi));
+      el.addEventListener('mouseup', () => releaseNote(midi));
+      keyboard.appendChild(el);
+    }
+  }
+
+  keyboard.style.width = `${totalWhite * (WHITE_WIDTH + WHITE_GAP) - WHITE_GAP}px`;
+  container.appendChild(keyboard);
+  document.getElementById('octave-label').textContent = `Oct ${currentOctave}`;
+  return keys;
+}
+
+let pianoKeys = [];
+
+function highlightChordOnPiano(midiNotes) {
+  // Chord-note highlights EXACT midi numbers only (one clear octave, no repetition).
+  // Played/wrong evaluation still uses pitch-class so user gets credit in any octave.
+  const chordExact = new Set(midiNotes);
+  const chordPCs   = new Set(midiNotes.map(n => n % 12));
+
+  // Auto-scroll keyboard so the reference chord is always visible
+  if (midiNotes.length > 0) {
+    const refOct = Math.floor(midiNotes[0] / 12);          // octave of root note
+    const visMin = currentOctave;
+    const visMax = currentOctave + 2;                       // 3 octaves shown
+    if (refOct < visMin || refOct > visMax) {
+      currentOctave = Math.max(0, Math.min(7, refOct - 1));
+      pianoKeys = buildPiano(3);
+      document.getElementById('octave-label').textContent = `Oct ${currentOctave}`;
+      // Re-run this function after rebuild (pianoKeys changed)
+      highlightChordOnPiano(midiNotes);
+      return;
+    }
+  }
+
+  pianoKeys.forEach(({ el, midi: km }) => {
+    // Chord reference: exact MIDI match — one key per note, no octave repetition
+    el.classList.toggle('chord-note', chordExact.has(km));
+    // Wrong state: pitch-class — user's note in any octave counts
+    if (el.classList.contains('played')) {
+      el.classList.toggle('wrong', !chordPCs.has(km % 12));
+    }
+  });
+}
+
+function playNote(midi) {
+  const key = pianoKeys.find(k => k.midi === midi);
+  if (key) key.el.classList.add('active');
+  sendMidiNote(midi, true);
+  playAudioNote(midi);
+}
+
+function releaseNote(midi) {
+  const key = pianoKeys.find(k => k.midi === midi);
+  if (key) key.el.classList.remove('active');
+  sendMidiNote(midi, false);
+  stopAudioNote(midi);
+}
+
+function shiftOctave(delta) {
+  currentOctave = Math.max(1, Math.min(6, currentOctave + delta));
+  pianoKeys = buildPiano(3);
+  if (chordData[currentChordIdx]) {
+    highlightChordOnPiano(chordData[currentChordIdx].midi_notes);
+  }
+}
+
+// ═══════════════════════════════════════
+//  WEB AUDIO SYNTH
+// ═══════════════════════════════════════
+let audioCtx = null;
+let audioEnabled = true;
+const activeNodes = new Map(); // midi -> { osc, gain, etc }
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function playAudioNote(midi) {
+  if (!audioEnabled) return;
+  const ctx = getAudioCtx();
+  const freq = midiToFreq(midi);
+  const vol  = (parseInt(document.getElementById('audio-volume')?.value) ?? 70) / 100;
+  const wave = document.getElementById('audio-waveform')?.value ?? 'piano';
+
+  // Stop any previous instance of this note
+  stopAudioNote(midi);
+
+  const master = ctx.createGain();
+  master.connect(ctx.destination);
+
+  if (wave === 'piano') {
+    // Piano simulation: fundamental + harmonics + percussive attack noise
+    const attack = 0.005, decay = 0.4, sustain = 0.25, release = 1.2;
+    const nodes = [];
+
+    // Harmonic series with decay
+    const harmonics = [
+      { mult: 1,    amp: 1.0  },
+      { mult: 2,    amp: 0.5  },
+      { mult: 3,    amp: 0.25 },
+      { mult: 4,    amp: 0.1  },
+      { mult: 4.97, amp: 0.08 },  // slightly inharmonic upper partial
+    ];
+
+    harmonics.forEach(({ mult, amp }) => {
+      const osc = ctx.createOscillator();
+      const g   = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq * mult;
+
+      const now = ctx.currentTime;
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(vol * amp * 0.3, now + attack);
+      g.gain.exponentialRampToValueAtTime(vol * amp * sustain * 0.3, now + attack + decay);
+
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      nodes.push({ osc, g });
+    });
+
+    // Short noise burst for key click
+    const bufLen = ctx.sampleRate * 0.04;
+    const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+    const noise = ctx.createBufferSource();
+    const noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = 'bandpass';
+    noiseFilter.frequency.value = freq * 3;
+    noiseFilter.Q.value = 0.5;
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.value = vol * 0.06;
+    noise.buffer = buf;
+    noise.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(master);
+    noise.start(ctx.currentTime);
+
+    activeNodes.set(midi, { nodes, master, release, ctx });
+
+  } else {
+    // Simple oscillator (sine / triangle / sawtooth / square)
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.value = freq;
+
+    const now = ctx.currentTime;
+    env.gain.setValueAtTime(0, now);
+    env.gain.linearRampToValueAtTime(vol * 0.4, now + 0.01);
+    env.gain.exponentialRampToValueAtTime(vol * 0.15, now + 0.3);
+
+    osc.connect(env);
+    env.connect(master);
+    osc.start(now);
+
+    activeNodes.set(midi, { osc, env, master, release: 0.3, ctx });
+  }
+}
+
+function stopAudioNote(midi) {
+  const node = activeNodes.get(midi);
+  if (!node) return;
+  const ctx = node.ctx;
+  const now = ctx.currentTime;
+  const rel = node.release ?? 0.5;
+
+  try {
+    if (node.nodes) {
+      // Piano mode
+      node.nodes.forEach(({ g }) => {
+        g.gain.cancelScheduledValues(now);
+        g.gain.setValueAtTime(g.gain.value, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + rel);
+      });
+      setTimeout(() => {
+        node.nodes.forEach(({ osc }) => { try { osc.stop(); } catch(e){} });
+        try { node.master.disconnect(); } catch(e){}
+      }, rel * 1000 + 100);
+    } else {
+      // Simple mode
+      node.env.gain.cancelScheduledValues(now);
+      node.env.gain.setValueAtTime(node.env.gain.value, now);
+      node.env.gain.exponentialRampToValueAtTime(0.0001, now + rel);
+      setTimeout(() => {
+        try { node.osc.stop(); node.master.disconnect(); } catch(e){}
+      }, rel * 1000 + 100);
+    }
+  } catch(e) {}
+
+  activeNodes.delete(midi);
+}
+
+function toggleAudioPlayback() {
+  audioEnabled = !audioEnabled;
+  const sw = document.getElementById('audio-playback-switch');
+  if (sw) sw.className = 'toggle-switch' + (audioEnabled ? ' on' : '');
+  const opts = document.getElementById('audio-options');
+  if (opts) opts.style.opacity = audioEnabled ? '1' : '0.4';
+  if (!audioEnabled) {
+    // Stop all active notes
+    [...activeNodes.keys()].forEach(stopAudioNote);
+  }
+}
+
+// ═══════════════════════════════════════
+//  MIDI
+// ═══════════════════════════════════════
+let midiInputEnabled = false;
+let midiInput = null;
+const heldNotes = new Set();   // MIDI note numbers currently held on input device
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+async function initMidi() {
+  if (midiAccess) { refreshMidiDevices(); return; } // already initialised
+  if (!navigator.requestMIDIAccess) {
+    logMidi('Web MIDI API not supported (use Chrome/Edge).');
+    return;
+  }
+  try {
+    midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+    midiAccess.onstatechange = () => refreshMidiDevices();
+    refreshMidiDevices();
+    logMidi('MIDI access granted.');
+    logInputMidi('MIDI access granted.');
+  } catch (e) {
+    logMidi(`MIDI access denied: ${e.message}`);
+    logInputMidi(`MIDI access denied: ${e.message}`);
+  }
+}
+
+function refreshMidiDevices() {
+  // Outputs
+  const outSel = document.getElementById('midi-device-select');
+  const outputs = [...midiAccess.outputs.values()];
+  outSel.innerHTML = '<option value="">— Select output —</option>';
+  outputs.forEach(out => {
+    const opt = document.createElement('option');
+    opt.value = out.id;
+    opt.textContent = out.name;
+    outSel.appendChild(opt);
+  });
+  if (outputs.length > 0) {
+    outSel.value = outputs[0].id;
+    midiOutput = outputs[0];
+  }
+  updateMidiStatus(outputs.length > 0);
+
+  // Inputs
+  const inSel = document.getElementById('midi-input-select');
+  const inputs = [...midiAccess.inputs.values()];
+  inSel.innerHTML = '<option value="">— Select input —</option>';
+  inputs.forEach(inp => {
+    const opt = document.createElement('option');
+    opt.value = inp.id;
+    opt.textContent = inp.name;
+    inSel.appendChild(opt);
+  });
+  if (inputs.length > 0) {
+    inSel.value = inputs[0].id;
+    // Don't auto-attach — user must toggle
+    logInputMidi(`Found ${inputs.length} input device(s).`);
+  } else {
+    logInputMidi('No MIDI input devices found.');
+  }
+}
+
+function selectMidiDevice(id) {
+  if (!midiAccess) return;
+  midiOutput = midiAccess.outputs.get(id) || null;
+  updateMidiStatus(!!midiOutput);
+  if (midiOutput) logMidi(`Output: ${midiOutput.name}`);
+}
+
+function selectMidiInput(id) {
+  // Detach from old
+  if (midiInput) midiInput.onmidimessage = null;
+  if (!id || !midiAccess) { midiInput = null; return; }
+  midiInput = midiAccess.inputs.get(id) || null;
+  if (midiInput && midiInputEnabled) {
+    attachMidiInput();
+    logInputMidi(`Input: ${midiInput.name}`);
+  }
+}
+
+function attachMidiInput() {
+  if (!midiInput) return;
+  midiInput.onmidimessage = handleMidiMessage;
+}
+
+function handleMidiMessage(e) {
+  const [status, note, velocity] = e.data;
+  const cmd = status & 0xf0;
+
+  if (cmd === 0x90 && velocity > 0) {
+    // Note On
+    heldNotes.add(note);
+    onInputNoteOn(note);
+  } else if (cmd === 0x80 || (cmd === 0x90 && velocity === 0)) {
+    // Note Off
+    heldNotes.delete(note);
+    onInputNoteOff(note);
+  }
+  updateMatchDisplay();
+}
+
+function onInputNoteOn(midi) {
+  // Auto-scroll keyboard to show the played note if it's out of the visible range
+  const visibleMin = currentOctave * 12;
+  const visibleMax = (currentOctave + 3) * 12 - 1;
+  if (midi < visibleMin || midi > visibleMax) {
+    // Centre the view on the octave of the played note
+    currentOctave = Math.max(0, Math.min(7, Math.floor(midi / 12) - 1));
+    pianoKeys = buildPiano(3);
+    // Re-apply chord highlights (pitch-class based, works at any octave)
+    const activeChord = chordData[currentChordIdx];
+    if (activeChord) highlightChordOnPiano(activeChord.midi_notes);
+    // Re-apply already-held notes
+    heldNotes.forEach(n => { if (n !== midi) markKeyPlayed(n, true); });
+  }
+  markKeyPlayed(midi, true);
+  playAudioNote(midi);
+}
+
+function onInputNoteOff(midi) {
+  markKeyPlayed(midi, false);
+}
+
+function markKeyPlayed(midi, on) {
+  // Match EXACT midi number — one key only
+  const key = pianoKeys.find(k => k.midi === midi);
+  if (!key) return;
+  if (on) {
+    key.el.classList.add('played');
+    if (!key.el.classList.contains('chord-note')) key.el.classList.add('wrong');
+  } else {
+    key.el.classList.remove('played', 'wrong');
+    stopAudioNote(midi);
+  }
+}
+
+function updateMatchDisplay() {
+  const chord = chordData[currentChordIdx];
+  const chordNotes = chord ? chord.midi_notes.map(n => n % 12) : [];
+  const playedPCs  = [...heldNotes].map(n => n % 12);
+  const uniquePlayedPCs = [...new Set(playedPCs)];
+
+  // Update played notes text
+  const playedNames = uniquePlayedPCs.map(pc => NOTE_NAMES[pc]);
+  document.getElementById('match-played-notes').textContent =
+    playedNames.length ? playedNames.join(' · ') : '—';
+
+  // Update note pills — highlight which target notes are hit
+  document.querySelectorAll('.note-pill').forEach(pill => {
+    const pc = parseInt(pill.dataset.pc);
+    pill.classList.toggle('hit', uniquePlayedPCs.includes(pc));
+  });
+
+  if (!chord || chordNotes.length === 0) {
+    setMatchBar(0, '—', '');
+    return;
+  }
+
+  // Score: what fraction of chord tones are being played
+  const hits = chordNotes.filter(pc => uniquePlayedPCs.includes(pc)).length;
+  const extra = uniquePlayedPCs.filter(pc => !chordNotes.includes(pc)).length;
+  const pct = Math.round((hits / chordNotes.length) * 100);
+
+  // Penalise wrong notes
+  const score = Math.max(0, pct - extra * 15);
+
+  let cls = '', verdict = '';
+  if (score >= 100) { cls = 'perfect'; verdict = '✓ PERFECT'; }
+  else if (score >= 66) { cls = 'good';    verdict = '~ CLOSE'; }
+  else if (score >= 33) { cls = 'partial'; verdict = '△ PARTIAL'; }
+  else                  { cls = '';        verdict = playedPCs.length ? '✗ MISS' : ''; }
+
+  setMatchBar(score, `${pct}%`, cls, verdict);
+}
+
+function setMatchBar(score, pctText, cls, verdict = '') {
+  const fill = document.getElementById('match-bar-fill');
+  fill.style.width = `${Math.min(score, 100)}%`;
+  fill.className = 'match-bar-fill' + (cls ? ` ${cls}` : '');
+  document.getElementById('match-pct').textContent = pctText;
+
+  const v = document.getElementById('match-verdict');
+  v.textContent = verdict;
+  v.style.color = cls === 'perfect' ? 'var(--green)'
+                : cls === 'good'    ? '#86efac'
+                : cls === 'partial' ? 'var(--yellow)'
+                : verdict           ? 'var(--red)' : 'transparent';
+}
+
+function toggleMidiInput() {
+  midiInputEnabled = !midiInputEnabled;
+  const sw = document.getElementById('midi-input-toggle-switch');
+  sw.className = 'toggle-switch' + (midiInputEnabled ? ' on' : '');
+
+  if (midiInputEnabled) {
+    // Auto-select first input if none chosen
+    const sel = document.getElementById('midi-input-select');
+    if (!midiInput && sel.value) selectMidiInput(sel.value);
+    if (midiInput) attachMidiInput();
+    logInputMidi('Listening for MIDI input...');
+  } else {
+    if (midiInput) midiInput.onmidimessage = null;
+    heldNotes.clear();
+    // Clear played classes
+    pianoKeys.forEach(({ el }) => el.classList.remove('played', 'wrong'));
+    updateMatchDisplay();
+    logInputMidi('Input disabled.');
+  }
+}
+
+function switchMidiTab(tab) {
+  document.getElementById('midi-tab-input').style.display  = tab === 'input'  ? 'flex' : 'none';
+  document.getElementById('midi-tab-output').style.display = tab === 'output' ? 'flex' : 'none';
+  document.getElementById('tab-input').classList.toggle('active',  tab === 'input');
+  document.getElementById('tab-output').classList.toggle('active', tab === 'output');
+}
+
+function updateMidiStatus(connected) {
+  const dot = document.getElementById('midi-status-dot');
+  const headerDot = document.getElementById('midi-header-dot');
+  const btn = document.getElementById('midi-btn');
+  dot.className = 'midi-status-dot' + (connected ? ' connected' : '');
+  if (connected && midiEnabled) {
+    headerDot.className = 'midi-dot pulse';
+    btn.className = 'midi-badge active';
+  } else {
+    headerDot.className = 'midi-dot';
+    btn.className = 'midi-badge';
+  }
+}
+
+function toggleMidi() {
+  midiEnabled = !midiEnabled;
+  const sw = document.getElementById('midi-toggle-switch');
+  sw.className = 'toggle-switch' + (midiEnabled ? ' on' : '');
+  logMidi(midiEnabled ? 'Output enabled.' : 'Output disabled.');
+  updateMidiStatus(!!midiOutput);
+}
+
+function toggleMidiPanel() {
+  initMidi();
+}
+
+function sendMidiNote(midi, on) {
+  if (!midiEnabled || !midiOutput) return;
+  const channel = parseInt(document.getElementById('midi-channel').value);
+  const velocity = parseInt(document.getElementById('midi-velocity').value);
+  const octaveOffset = parseInt(document.getElementById('midi-octave').value) * 12;
+  const note = Math.max(0, Math.min(127, midi + octaveOffset));
+  const status = on ? (0x90 | channel) : (0x80 | channel);
+  try {
+    midiOutput.send([status, note, on ? velocity : 0]);
+  } catch (e) { logMidi(`Send error: ${e.message}`); }
+}
+
+function sendChordMidi(chord) {
+  if (!midiEnabled || !midiOutput || !chord) return;
+  const mode = document.getElementById('midi-mode').value;
+  const channel = parseInt(document.getElementById('midi-channel').value);
+  const velocity = parseInt(document.getElementById('midi-velocity').value);
+  const octaveOffset = parseInt(document.getElementById('midi-octave').value) * 12;
+  for (let n = 0; n < 128; n++) midiOutput.send([0x80 | channel, n, 0]);
+  let notes = chord.midi_notes || [];
+  if (mode === 'root') notes = [notes[0]].filter(Boolean);
+  if (mode === 'bass') notes = [notes[0], notes[2]].filter(Boolean);
+  notes.forEach(n => {
+    const note = Math.max(0, Math.min(127, n + octaveOffset));
+    midiOutput.send([0x90 | channel, note, velocity]);
+  });
+  logMidi(`→ ${chord.chord} [${notes.join(',')}]`);
+}
+
+function logMidi(msg) {
+  const log = document.getElementById('midi-log');
+  const line = document.createElement('div');
+  line.textContent = msg;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+  while (log.children.length > 30) log.removeChild(log.firstChild);
+}
+
+function logInputMidi(msg) {
+  const log = document.getElementById('midi-input-log');
+  const line = document.createElement('div');
+  line.textContent = msg;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+  while (log.children.length > 20) log.removeChild(log.firstChild);
+}
+
+// ═══════════════════════════════════════
+//  YOUTUBE PLAYER
+// ═══════════════════════════════════════
+function onYouTubeIframeAPIReady() {
+  playerReady = true;
+}
+
+function sizeIframe() {
+  // After YT API creates the iframe, force it to fill the padding-top container
+  try {
+    const iframe = player && player.getIframe ? player.getIframe() : null;
+    if (iframe) {
+      iframe.style.position = 'absolute';
+      iframe.style.top = '0';
+      iframe.style.left = '0';
+      iframe.style.width = '100%';
+      iframe.style.height = '100%';
+      iframe.style.border = 'none';
+    }
+  } catch(e) {}
+}
+
+function loadVideo(videoId) {
+  currentVideoId = videoId;
+
+  if (!playerReady) {
+    setTimeout(() => loadVideo(videoId), 300);
+    return;
+  }
+
+  // Destroy any existing player cleanly before creating a new one.
+  // This prevents stale event handlers and broken state between songs.
+  if (player) {
+    try { player.stopVideo(); } catch(e) {}
+    try { player.destroy(); } catch(e) {}
+    player = null;
+  }
+  stopSync();
+
+  // Always create a fresh mount div
+  const container = document.getElementById('video-container');
+  const oldMount = document.getElementById('yt-mount');
+  if (oldMount) oldMount.remove();
+  const mount = document.createElement('div');
+  mount.id = 'yt-mount';
+  const overlay = document.getElementById('chord-overlay');
+  container.insertBefore(mount, overlay);
+
+  player = new YT.Player('yt-mount', {
+    videoId,
+    width: '640',
+    height: '360',
+    playerVars: {
+      autoplay: 1,
+      controls: 1,
+      rel: 0,
+      modestbranding: 1,
+    },
+    events: {
+      onReady: (e) => {
+        sizeIframe();
+        e.target.playVideo();   // explicitly start — don't rely on autoplay
+        startSync();
+      },
+      onStateChange: (e) => {
+        if (e.data === YT.PlayerState.PLAYING) { sizeIframe(); startSync(); }
+        // Don't kill sync on BUFFERING(3) or CUED(5); only on actually stopped
+        else if (e.data === 2 || e.data === 0 || e.data === -1) { stopSync(); }
+      }
+    }
+  });
+}
+
+function extractVideoId(url) {
+  const patterns = [
+    /v=([^&]+)/,
+    /youtu\.be\/([^?]+)/,
+    /embed\/([^?]+)/,
+  ];
+  for (const p of patterns) {
+    const m = url.match(p);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════
+//  CHORD SYNC
+// ═══════════════════════════════════════
+function startSync() {
+  stopSync();
+  syncInterval = setInterval(syncChords, 100);
+}
+
+function stopSync() {
+  if (syncInterval) { clearInterval(syncInterval); syncInterval = null; }
+}
+
+function syncChords() {
+  if (!player || !player.getCurrentTime || !chordData.length) return;
+
+  let t;
+  try { t = player.getCurrentTime(); } catch (e) { return; }
+
+  // Update progress
+  if (songDuration > 0) {
+    const pct = (t / songDuration) * 100;
+    document.getElementById('progress-bar-fill').style.width = `${Math.min(pct, 100)}%`;
+  }
+
+  // Find current chord
+  let idx = -1;
+  for (let i = 0; i < chordData.length; i++) {
+    if (t >= chordData[i].start) idx = i;
+    else break;
+  }
+
+  if (idx !== currentChordIdx) {
+    currentChordIdx = idx;
+    updateChordDisplay(idx);
+  }
+
+  // Auto-scroll timeline
+  if (autoScroll && idx >= 0) {
+    const block = document.querySelector(`.chord-block[data-idx="${idx}"]`);
+    if (block) {
+      block.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }
+}
+
+function updateChordDisplay(idx) {
+  const chord = chordData[idx];
+  const nextChord = chordData[idx + 1];
+
+  // Big chord name
+  const bigName = document.getElementById('big-chord-name');
+  const name = chord ? chord.chord : '—';
+  bigName.textContent = name;
+  bigName.style.color = chord ? chord.color : 'var(--accent)';
+  bigName.classList.remove('chord-change');
+  void bigName.offsetWidth;
+  bigName.classList.add('chord-change');
+
+  // Type label
+  document.getElementById('chord-type-label').textContent = chord ? getChordTypeName(chord.chord) : '';
+
+  // Next chord
+  const nextEl = document.getElementById('next-chord-label');
+  if (nextChord) {
+    nextEl.innerHTML = `next: <span class="next-name" style="color:${nextChord.color}">${nextChord.chord}</span>`;
+  } else {
+    nextEl.innerHTML = 'next: <span class="next-name">—</span>';
+  }
+
+  // Overlay
+  document.getElementById('overlay-chord-name').textContent = name;
+  if (chord) {
+    document.getElementById('overlay-dot').style.background = chord.color;
+  }
+
+  // Highlight timeline blocks
+  document.querySelectorAll('.chord-block').forEach((el, i) => {
+    el.classList.remove('current', 'past');
+    if (i === idx) el.classList.add('current');
+    else if (i < idx) el.classList.add('past');
+  });
+
+  // Piano
+  if (chord) {
+    highlightChordOnPiano(chord.midi_notes);
+    sendChordMidi(chord);
+  } else {
+    highlightChordOnPiano([]);
+  }
+
+  // Update match target display
+  const targetName = document.getElementById('match-target');
+  const targetPills = document.getElementById('match-target-notes');
+  if (targetName && targetPills) {
+    targetName.textContent = chord ? chord.chord : '—';
+    targetName.style.color = chord ? chord.color : 'var(--accent2)';
+    targetPills.innerHTML = '';
+    if (chord) {
+      chord.midi_notes.forEach(n => {
+        const pc = n % 12;
+        const pill = document.createElement('span');
+        pill.className = 'note-pill';
+        pill.dataset.pc = pc;
+        pill.textContent = NOTE_NAMES[pc];
+        targetPills.appendChild(pill);
+      });
+    }
+    updateMatchDisplay();
+  }
+}
+
+function getChordTypeName(chord) {
+  if (!chord || chord === 'N') return '';
+  const types = {
+    'm': 'Minor', '7': 'Dominant 7th', 'maj7': 'Major 7th',
+    'min7': 'Minor 7th', 'dim': 'Diminished', 'aug': 'Augmented',
+    'sus2': 'Suspended 2nd', 'sus4': 'Suspended 4th'
+  };
+  for (const [suffix, name] of Object.entries(types)) {
+    const notes = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    for (const n of notes) {
+      if (chord === n + suffix) return name;
+    }
+  }
+  return 'Major';
+}
+
+// ═══════════════════════════════════════
+//  TIMELINE RENDERING
+// ═══════════════════════════════════════
+function renderTimeline(chords) {
+  const track = document.getElementById('chord-track');
+  track.innerHTML = '';
+
+  const totalDuration = chords[chords.length - 1]?.end || songDuration || 1;
+
+  // Calculate proportional widths based on actual bar duration
+  chords.forEach((chord, i) => {
+    const barDuration = chord.end - chord.start;
+    // Each bar block: proportional to its time span, min 64px
+    const widthPct = (barDuration / totalDuration) * 100;
+    const widthPx = Math.max(64, widthPct * 12); // scale factor
+
+    const block = document.createElement('div');
+    block.className = 'chord-block';
+    block.dataset.idx = i;
+    block.style.backgroundColor = chord.color + '1a';
+    block.style.borderColor = chord.color + '55';
+    block.style.width = `${widthPx}px`;
+    block.style.minWidth = `${widthPx}px`;
+    block.style.maxWidth = `${widthPx}px`;
+    block.title = `${chord.chord} — bar ${chord.bar || i+1} (${chord.start.toFixed(1)}s)`;
+    block.onclick = () => seekToChord(chord.start);
+
+    const barLabel = chord.bar ? `<div class="chord-block-bar-num">${chord.bar}</div>` : '';
+    block.innerHTML = `
+      <div class="chord-block-name" style="color:${chord.color}">${chord.chord}</div>
+      <div class="chord-block-time">${formatTime(chord.start)}</div>
+      ${barLabel}
+      <div class="chord-block-bar" style="background:${chord.color}"></div>
+    `;
+
+    track.appendChild(block);
+  });
+}
+
+function renderChordFrequency(chords) {
+  const freq = {};
+  chords.forEach(c => {
+    freq[c.chord] = (freq[c.chord] || 0) + 1;
+    if (!freq[c.chord + '_color']) freq[c.chord + '_color'] = c.color;
+  });
+
+  const sorted = Object.entries(freq)
+    .filter(([k]) => !k.includes('_color'))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12);
+
+  const container = document.getElementById('chord-frequency-chart');
+  container.innerHTML = '';
+
+  sorted.forEach(([chord, count]) => {
+    const color = freq[chord + '_color'] || '#888';
+    const el = document.createElement('div');
+    el.className = 'freq-chord';
+    el.innerHTML = `
+      <div class="freq-dot" style="background:${color}"></div>
+      <span style="color:${color};font-size:15px">${chord}</span>
+      <span class="freq-count">${count}×</span>
+    `;
+    el.title = `${chord}: appears ${count} times`;
+    el.onclick = () => {
+      // Find first occurrence and seek
+      const first = chords.find(c => c.chord === chord);
+      if (first) seekToChord(first.start);
+    };
+    container.appendChild(el);
+  });
+}
+
+function seekToChord(time) {
+  if (player && player.seekTo) {
+    player.seekTo(time, true);
+  }
+}
+
+function seekFromProgress(e) {
+  if (!player || !songDuration) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  player.seekTo(pct * songDuration, true);
+}
+
+// ═══════════════════════════════════════
+//  ANALYSIS
+// ═══════════════════════════════════════
+async function startAnalysis() {
+  const url = document.getElementById('url-input').value.trim();
+  if (!url) return;
+
+  hideError();
+  document.getElementById('analyze-btn').disabled = true;
+  document.getElementById('status-bar').classList.add('visible');
+  document.getElementById('player-area').classList.remove('visible');
+
+  // Full reset
+  stopSync();
+  currentChordIdx = -1;
+  chordData = [];
+  songDuration = 0;
+  if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+
+  // Stop any active audio notes
+  [...activeNodes.keys()].forEach(stopAudioNote);
+  heldNotes.clear();
+
+  // Clear chord highlights on piano
+  pianoKeys.forEach(({ el }) => el.classList.remove('chord-note', 'played', 'wrong', 'active'));
+
+  // Reset big chord display
+  document.getElementById('big-chord-name').textContent = '—';
+  document.getElementById('chord-type-label').textContent = '';
+  document.getElementById('next-chord-label').innerHTML = 'next: <span class="next-name">—</span>';
+  document.getElementById('overlay-chord-name').textContent = '—';
+  document.getElementById('progress-bar-fill').style.width = '0%';
+
+  try {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    jobId = data.job_id;
+    pollStatus();
+  } catch (e) {
+    showError(e.message);
+    resetUI();
+  }
+}
+
+function pollStatus() {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(async () => {
+    try {
+      const res = await fetch(`/api/status/${jobId}`);
+      const data = await res.json();
+      updateStatus(data);
+
+      if (data.status === 'done') {
+        clearInterval(pollInterval);
+        onAnalysisDone(data.result);
+      } else if (data.status === 'error') {
+        clearInterval(pollInterval);
+        showError(data.error || 'Analysis failed');
+        resetUI();
+      }
+    } catch (e) {
+      clearInterval(pollInterval);
+      showError('Connection error');
+      resetUI();
+    }
+  }, 1500);
+}
+
+function updateStatus(data) {
+  const steps = { fetching_info: 'step-info', downloading: 'step-download', analyzing: 'step-analyze' };
+  const labels = {
+    queued: 'Queued...',
+    fetching_info: 'Fetching video info...',
+    downloading: 'Downloading audio...',
+    analyzing: 'Detecting chords...',
+    done: 'Done!'
+  };
+
+  document.getElementById('status-text').textContent = labels[data.status] || data.status;
+
+  // Update step indicators
+  const order = ['fetching_info', 'downloading', 'analyzing'];
+  const currentIdx = order.indexOf(data.status);
+  order.forEach((s, i) => {
+    const el = document.getElementById(steps[s]);
+    if (!el) return;
+    if (i < currentIdx) el.className = 'step done';
+    else if (i === currentIdx) el.className = 'step active';
+    else el.className = 'step';
+  });
+
+  if (data.video_info) {
+    updateSongInfo(data.video_info);
+  }
+}
+
+function updateSongInfo(info) {
+  document.getElementById('song-thumb').src = info.thumbnail || '';
+  document.getElementById('song-title').textContent = info.title || 'Unknown';
+  document.getElementById('song-artist').textContent = info.artist || '';
+  document.getElementById('song-info').style.display = 'flex';
+}
+
+function onAnalysisDone(result) {
+  chordData = result.chords;
+  songDuration = result.duration;
+
+  if (result.video_info) updateSongInfo(result.video_info);
+
+  // Stats
+  document.getElementById('stat-chords').textContent = chordData.length;
+  document.getElementById('stat-bpm').textContent = result.tempo || '—';
+  document.getElementById('stat-duration').textContent = formatTime(songDuration);
+
+  // Render
+  renderTimeline(chordData);
+  renderChordFrequency(chordData);
+  pianoKeys = buildPiano(3);
+
+  // Show player
+  document.getElementById('status-bar').classList.remove('visible');
+  document.getElementById('player-area').classList.add('visible');
+  document.getElementById('analyze-btn').disabled = false;
+
+  // Load video
+  const videoId = result.video_info?.video_id || extractVideoId(document.getElementById('url-input').value);
+  if (videoId) {
+    loadVideo(videoId);
+    overlayVisible = true;
+    document.getElementById('chord-overlay').style.display = 'flex';
+  }
+}
+
+// ═══════════════════════════════════════
+//  UI HELPERS
+// ═══════════════════════════════════════
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = '⚠ ' + msg;
+  el.classList.add('visible');
+}
+
+function hideError() {
+  document.getElementById('error-msg').classList.remove('visible');
+}
+
+function resetUI() {
+  document.getElementById('analyze-btn').disabled = false;
+  document.getElementById('status-bar').classList.remove('visible');
+}
+
+function fillExample(url) {
+  document.getElementById('url-input').value = url;
+}
+
+function toggleAutoScroll() {
+  autoScroll = !autoScroll;
+  document.getElementById('btn-scroll-auto').classList.toggle('active', autoScroll);
+}
+
+function toggleOverlay() {
+  const overlay = document.getElementById('chord-overlay');
+  overlayVisible = !overlayVisible;
+  overlay.style.display = overlayVisible ? 'flex' : 'none';
+}
+
+document.getElementById('url-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startAnalysis();
+});
+
+// Init piano on load
+pianoKeys = buildPiano(3);
+
+// Init MIDI after a short delay to ensure browser is ready
+// (calling immediately on some browsers fails before user interaction)
+setTimeout(() => {
+  initMidi().catch(() => {});
+}, 500);
+</script>
+</body>
+</html>
